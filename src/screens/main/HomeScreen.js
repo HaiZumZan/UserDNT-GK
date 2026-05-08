@@ -114,12 +114,10 @@ export default function HomeScreen({ navigation }) {
 
       {/* Tích hợp AI Chat */}
       <AIChatBubble onPress={() => setAIChatVisible(true)} />
-      {isAIChatVisible && (
-        <AIChatModal
-          visible={isAIChatVisible}
-          onClose={() => setAIChatVisible(false)}
-        />
-      )}
+      <AIChatModal
+        visible={isAIChatVisible}
+        onClose={() => setAIChatVisible(false)}
+      />
     </ScrollView>
   );
 }

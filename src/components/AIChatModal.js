@@ -3,6 +3,8 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
+  Alert,
+  Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -13,6 +15,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import * as ImagePicker from "expo-image-picker";
 import Markdown from "react-native-markdown-display";
 import { getGeminiModel } from "../config/aiConfig";
 import { db } from "../config/firebase";
@@ -113,7 +116,7 @@ export default function AIChatModal({ visible, onClose }) {
         initChatSession(productCatalog);
       }
 
-      // Gọi Gemini API
+      // Gọi Gemini API với text thuần túy
       const result = await chatSessionRef.current.sendMessage(userMsg.text);
       const responseText = result.response.text();
 
@@ -134,6 +137,72 @@ export default function AIChatModal({ visible, onClose }) {
         user: { _id: 2, name: "AI Assistant" },
       };
       setMessages((prev) => [errorMsg, ...prev]);
+    } finally {
+      setIsTyping(false);
+    }
+  };
+
+  const handleImageInput = async (useCamera = false) => {
+    try {
+      let permissionResult;
+      if (useCamera) {
+        permissionResult = await ImagePicker.requestCameraPermissionsAsync();
+      } else {
+        permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      }
+
+      if (permissionResult.granted === false) {
+        Alert.alert("Lỗi", "Cần cấp quyền truy cập để sử dụng tính năng này!");
+        return;
+      }
+
+      const result = useCamera 
+        ? await ImagePicker.launchCameraAsync({ base64: true, quality: 0.5 })
+        : await ImagePicker.launchImageLibraryAsync({ base64: true, quality: 0.5 });
+
+      if (!result.canceled && result.assets && result.assets[0].base64) {
+        const base64Image = result.assets[0].base64;
+        const uri = result.assets[0].uri;
+
+        // Tạo tin nhắn chứa ảnh cho UI
+        const defaultText = "Hãy phân tích biểu cảm khuôn mặt trong ảnh này, suy ra cảm xúc của tôi và gợi ý một món ăn có trong danh sách của bạn giúp tôi phù hợp với tâm trạng đó.";
+        
+        const userMsg = {
+          _id: Math.random().toString(36).substring(7),
+          text: defaultText,
+          image: uri,
+          createdAt: new Date(),
+          user: { _id: 1 },
+        };
+
+        setMessages((prev) => [userMsg, ...prev]);
+        setIsTyping(true);
+
+        if (!chatSessionRef.current) {
+          initChatSession(productCatalog);
+        }
+
+        // Gọi Gemini API với Multimodal (Ảnh + Text)
+        const parts = [
+          { text: defaultText },
+          { inlineData: { data: base64Image, mimeType: "image/jpeg" } }
+        ];
+
+        const response = await chatSessionRef.current.sendMessage(parts);
+        const responseText = response.response.text();
+
+        const aiMsg = {
+          _id: Math.random().toString(36).substring(7),
+          text: responseText,
+          createdAt: new Date(),
+          user: { _id: 2, name: "AI Assistant" },
+        };
+
+        setMessages((prev) => [aiMsg, ...prev]);
+      }
+    } catch (error) {
+      console.error("Lỗi xử lý ảnh:", error);
+      Alert.alert("Lỗi", "Không thể phân tích ảnh lúc này.");
     } finally {
       setIsTyping(false);
     }
@@ -210,7 +279,16 @@ export default function AIChatModal({ visible, onClose }) {
           ]}
         >
           {isUser ? (
-            <Text style={styles.userText}>{item.text}</Text>
+            <View>
+              {item.image && (
+                <Image 
+                  source={{ uri: item.image }} 
+                  style={{ width: 150, height: 150, borderRadius: 10, marginBottom: 8 }} 
+                  resizeMode="cover"
+                />
+              )}
+              <Text style={styles.userText}>{item.text}</Text>
+            </View>
           ) : (
             <View>{renderMessageText(item.text)}</View>
           )}
@@ -274,6 +352,13 @@ export default function AIChatModal({ visible, onClose }) {
 
         {/* Input bar */}
         <View style={[styles.inputContainer, isDark && styles.inputContainerDark]}>
+          <TouchableOpacity onPress={() => handleImageInput(true)} style={styles.iconBtn}>
+            <Text style={styles.iconText}>📷</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => handleImageInput(false)} style={styles.iconBtn}>
+            <Text style={styles.iconText}>🖼️</Text>
+          </TouchableOpacity>
+
           <TextInput
             style={[styles.input, isDark && styles.inputDark]}
             placeholder="Bạn muốn ăn gì?"
@@ -428,6 +513,13 @@ const styles = StyleSheet.create({
   inputDark: {
     backgroundColor: "#333",
     color: "#fff",
+  },
+  iconBtn: {
+    padding: 6,
+    marginRight: 4,
+  },
+  iconText: {
+    fontSize: 22,
   },
   sendBtn: {
     marginLeft: 12,

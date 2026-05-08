@@ -1,7 +1,6 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 
-const API_KEY = "AIzaSyB3EEBO7XF2Fo73MG_BgYMP-twBDppokUE"; // Từ user cung cấp
-
+const API_KEY = process.env.EXPO_PUBLIC_GEMINI_API_KEY;
 export const genAI = new GoogleGenerativeAI(API_KEY);
 
 export const getGeminiModel = () => {
