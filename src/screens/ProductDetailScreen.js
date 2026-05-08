@@ -55,8 +55,7 @@ export default function ProductDetailScreen({ navigation, route }) {
           <Text style={styles.name}>{product.tensp}</Text>
           <Text style={styles.price}>{formatPrice(product.gia)}</Text>
           <Text style={styles.desc}>
-            Món ăn ngon được chế biến từ nguyên liệu tươi. Giao hàng nhanh trong
-            30 phút.
+            {product.mota || product.description || "Món ăn ngon được chế biến từ nguyên liệu tươi. Giao hàng nhanh trong 30 phút."}
           </Text>
         </View>
       </ScrollView>

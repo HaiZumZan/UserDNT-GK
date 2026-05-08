@@ -6,6 +6,7 @@ import {
   Text,
   TouchableOpacity,
   View,
+  Platform,
 } from "react-native";
 import { useAuth } from "../../context/AuthContext";
 
@@ -23,10 +24,16 @@ export default function ProfileScreen({ navigation }) {
   const { userProfile, logout } = useAuth();
 
   const handleLogout = () => {
-    Alert.alert("Đăng xuất", "Bạn có muốn đăng xuất?", [
-      { text: "Hủy", style: "cancel" },
-      { text: "Đăng xuất", style: "destructive", onPress: logout },
-    ]);
+    if (Platform.OS === "web") {
+      if (window.confirm("Bạn có chắc chắn muốn đăng xuất?")) {
+        logout();
+      }
+    } else {
+      Alert.alert("Đăng xuất", "Bạn có muốn đăng xuất?", [
+        { text: "Hủy", style: "cancel" },
+        { text: "Đăng xuất", style: "destructive", onPress: logout },
+      ]);
+    }
   };
 
   return (

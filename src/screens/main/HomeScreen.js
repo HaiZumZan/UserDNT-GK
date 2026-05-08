@@ -11,6 +11,8 @@ import {
 } from "react-native";
 import { db } from "../../config/firebase";
 import { useAuth } from "../../context/AuthContext";
+import AIChatBubble from "../../components/AIChatBubble";
+import AIChatModal from "../../components/AIChatModal";
 
 const { width } = Dimensions.get("window");
 
@@ -38,6 +40,7 @@ const CATEGORIES = [
 export default function HomeScreen({ navigation }) {
   const { userProfile } = useAuth();
   const [featured, setFeatured] = useState([]);
+  const [isAIChatVisible, setAIChatVisible] = useState(false);
 
   useEffect(() => {
     const unsub = onSnapshot(collection(db, "sanpham"), (snap) => {
@@ -108,6 +111,15 @@ export default function HomeScreen({ navigation }) {
       ))}
 
       <View style={{ height: 30 }} />
+
+      {/* Tích hợp AI Chat */}
+      <AIChatBubble onPress={() => setAIChatVisible(true)} />
+      {isAIChatVisible && (
+        <AIChatModal
+          visible={isAIChatVisible}
+          onClose={() => setAIChatVisible(false)}
+        />
+      )}
     </ScrollView>
   );
 }

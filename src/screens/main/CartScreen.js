@@ -1,5 +1,5 @@
 import { addDoc, collection } from "firebase/firestore";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -8,6 +8,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -16,11 +17,78 @@ import { db } from "../../config/firebase";
 import { useAuth } from "../../context/AuthContext";
 import { useCart } from "../../context/CartContext";
 
+const CartItemView = ({ item, updateQty, removeFromCart, formatPrice }) => {
+  const [localQty, setLocalQty] = useState(String(item.qty));
+
+  useEffect(() => {
+    setLocalQty(String(item.qty));
+  }, [item.qty]);
+
+  return (
+    <View style={styles.item}>
+      <View style={styles.checkbox}>
+        <Text style={{ color: "#FF6B35" }}>✓</Text>
+      </View>
+      {item.hinhanh ? (
+        <Image source={{ uri: item.hinhanh }} style={styles.itemImg} />
+      ) : (
+        <View style={[styles.itemImg, styles.noImg]}>
+          <Text style={{ fontSize: 24 }}>🍽️</Text>
+        </View>
+      )}
+      <View style={styles.itemInfo}>
+        <Text style={styles.itemName} numberOfLines={1}>
+          {item.tensp}
+        </Text>
+        <Text style={styles.itemPrice}>{formatPrice(item.gia * item.qty)}</Text>
+        <View style={styles.qtyRow}>
+          <TouchableOpacity
+            style={styles.qtyBtn}
+            onPress={() => updateQty(item.id, item.qty - 1)}
+          >
+            <Text style={styles.qtyBtnText}>−</Text>
+          </TouchableOpacity>
+          <TextInput
+            style={styles.qtyInput}
+            value={localQty}
+            keyboardType="numeric"
+            onChangeText={(val) => {
+              setLocalQty(val);
+              const num = parseInt(val, 10);
+              if (!isNaN(num) && num > 0) {
+                updateQty(item.id, num);
+              }
+            }}
+            onEndEditing={() => {
+              if (localQty === "" || isNaN(parseInt(localQty, 10)) || parseInt(localQty, 10) <= 0) {
+                setLocalQty(String(item.qty));
+              }
+            }}
+          />
+          <TouchableOpacity
+            style={styles.qtyBtn}
+            onPress={() => updateQty(item.id, item.qty + 1)}
+          >
+            <Text style={styles.qtyBtnText}>+</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+      <TouchableOpacity
+        onPress={() => removeFromCart(item.id)}
+        style={{ padding: 6 }}
+      >
+        <Text style={{ fontSize: 18, color: "#e74c3c" }}>🗑️</Text>
+      </TouchableOpacity>
+    </View>
+  );
+};
+
 export default function CartScreen({ navigation }) {
   const { cartItems, updateQty, removeFromCart, clearCart, totalPrice } =
     useCart();
   const { user, userProfile } = useAuth();
   const [loading, setLoading] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState("COD");
 
   const deliveryFee = 0;
   const discount = cartItems.length > 0 ? Math.round(totalPrice * 0.1) : 0;
@@ -66,13 +134,16 @@ export default function CartScreen({ navigation }) {
         deliveryFee,
         discount,
         total,
+        paymentMethod,
         status: "pending",
         createdAt: new Date().toISOString(),
       });
       clearCart();
       Alert.alert(
         "🎉 Đặt hàng thành công!",
-        "Đơn hàng đã được gửi đến admin. Vui lòng chờ xác nhận.",
+        paymentMethod === "BANK" 
+          ? "Đơn hàng chờ xác nhận. Vui lòng chuyển khoản theo thông tin cửa hàng."
+          : "Đơn hàng đã được gửi đến admin. Vui lòng chờ xác nhận.",
         [
           {
             text: "Xem đơn hàng",
@@ -89,45 +160,12 @@ export default function CartScreen({ navigation }) {
   };
 
   const renderItem = ({ item }) => (
-    <View style={styles.item}>
-      <View style={styles.checkbox}>
-        <Text style={{ color: "#FF6B35" }}>✓</Text>
-      </View>
-      {item.hinhanh ? (
-        <Image source={{ uri: item.hinhanh }} style={styles.itemImg} />
-      ) : (
-        <View style={[styles.itemImg, styles.noImg]}>
-          <Text style={{ fontSize: 24 }}>🍽️</Text>
-        </View>
-      )}
-      <View style={styles.itemInfo}>
-        <Text style={styles.itemName} numberOfLines={1}>
-          {item.tensp}
-        </Text>
-        <Text style={styles.itemPrice}>{formatPrice(item.gia * item.qty)}</Text>
-        <View style={styles.qtyRow}>
-          <TouchableOpacity
-            style={styles.qtyBtn}
-            onPress={() => updateQty(item.id, item.qty - 1)}
-          >
-            <Text style={styles.qtyBtnText}>−</Text>
-          </TouchableOpacity>
-          <Text style={styles.qty}>{item.qty}</Text>
-          <TouchableOpacity
-            style={styles.qtyBtn}
-            onPress={() => updateQty(item.id, item.qty + 1)}
-          >
-            <Text style={styles.qtyBtnText}>+</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-      <TouchableOpacity
-        onPress={() => removeFromCart(item.id)}
-        style={{ padding: 6 }}
-      >
-        <Text style={{ fontSize: 18, color: "#e74c3c" }}>🗑️</Text>
-      </TouchableOpacity>
-    </View>
+    <CartItemView 
+      item={item} 
+      updateQty={updateQty} 
+      removeFromCart={removeFromCart} 
+      formatPrice={formatPrice} 
+    />
   );
 
   return (
@@ -182,6 +220,41 @@ export default function CartScreen({ navigation }) {
               renderItem={renderItem}
               scrollEnabled={false}
             />
+
+            {/* Payment Method Selection */}
+            <View style={styles.paymentMethodCard}>
+              <Text style={styles.summaryTitle}>Payment Method</Text>
+              
+              <TouchableOpacity
+                style={styles.paymentOption}
+                onPress={() => setPaymentMethod("COD")}
+              >
+                <View style={{flexDirection: "row", alignItems: "center"}}>
+                  <Text style={{fontSize: 20, marginRight: 10}}>💵</Text>
+                  <Text style={[styles.paymentOptionText, paymentMethod === "COD" && styles.paymentOptionTextActive]}>
+                    Thanh toán khi nhận hàng
+                  </Text>
+                </View>
+                <View style={styles.radioOutline}>
+                  {paymentMethod === "COD" && <View style={styles.radioInner} />}
+                </View>
+              </TouchableOpacity>
+              
+              <TouchableOpacity
+                style={[styles.paymentOption, { borderBottomWidth: 0 }]}
+                onPress={() => setPaymentMethod("BANK")}
+              >
+                <View style={{flexDirection: "row", alignItems: "center"}}>
+                  <Text style={{fontSize: 20, marginRight: 10}}>💳</Text>
+                  <Text style={[styles.paymentOptionText, paymentMethod === "BANK" && styles.paymentOptionTextActive]}>
+                    Chuyển khoản (Bank Transfer)
+                  </Text>
+                </View>
+                <View style={styles.radioOutline}>
+                  {paymentMethod === "BANK" && <View style={styles.radioInner} />}
+                </View>
+              </TouchableOpacity>
+            </View>
 
             {/* Payment Summary */}
             <View style={styles.summary}>
@@ -343,6 +416,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   qtyBtnText: { fontSize: 16, color: "#333" },
+  qtyInput: {
+    marginHorizontal: 8,
+    fontSize: 15,
+    fontWeight: "700",
+    textAlign: "center",
+    width: 40,
+    borderBottomWidth: 1,
+    borderBottomColor: "#ccc",
+    color: "#1a1a1a",
+  },
   qty: { marginHorizontal: 14, fontSize: 15, fontWeight: "700" },
 
   summary: {
@@ -359,6 +442,33 @@ const styles = StyleSheet.create({
     color: "#1a1a1a",
     marginBottom: 14,
   },
+  paymentMethodCard: {
+    backgroundColor: "#fff",
+    marginHorizontal: 16,
+    marginTop: 16,
+    borderRadius: 16,
+    padding: 20,
+    elevation: 2,
+  },
+  paymentOption: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: "#f0f0f0",
+  },
+  paymentOptionText: { fontSize: 15, color: "#555" },
+  paymentOptionTextActive: { fontWeight: "700", color: "#FF6B35" },
+  radioOutline: {
+    height: 20,
+    width: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: "#FF6B35",
+    justifyContent: "center",
+    alignItems: "center",
+  },
   summaryRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -373,6 +483,13 @@ const styles = StyleSheet.create({
   summaryLabel: { fontSize: 14, color: "#888" },
   summaryValue: { fontSize: 14, color: "#1a1a1a", fontWeight: "500" },
 
+  radioInner: {
+    height: 10,
+    width: 10,
+    borderRadius: 5,
+    backgroundColor: "#FF6B35",
+  },
+  
   footer: {
     padding: 16,
     backgroundColor: "#fff",

@@ -64,6 +64,13 @@ export default function LoginScreen({ navigation }) {
       />
 
       <TouchableOpacity
+        style={styles.forgotBtn}
+        onPress={() => navigation.navigate("ForgotPassword")}
+      >
+        <Text style={styles.forgotText}>Quên mật khẩu?</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
         style={[styles.btn, loading && { opacity: 0.7 }]}
         onPress={handleLogin}
         disabled={loading}
@@ -112,6 +119,16 @@ const styles = StyleSheet.create({
     fontSize: 15,
     marginBottom: 16,
     backgroundColor: "#fafafa",
+  },
+  forgotBtn: {
+    alignSelf: "flex-end",
+    marginBottom: 24,
+    marginTop: -8,
+  },
+  forgotText: {
+    color: "#FF6B35",
+    fontSize: 14,
+    fontWeight: "600",
   },
   btn: {
     backgroundColor: "#FF6B35",
